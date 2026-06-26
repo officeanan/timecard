@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>勤務入力 - ソルブ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: #F0F4F8;
+    color: #1A2B3C;
+    min-height: 100vh;
+  }
+
+  .header {
+    background: #1A5276;
+    color: white;
+    text-align: center;
+    padding: 18px;
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+
+  .step-bar {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px;
+    background: white;
+    border-bottom: 1px solid #D6E4F0;
+  }
+
+  .step-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #BDC3C7;
+    transition: background 0.3s;
+  }
+
+  .step-dot.active { background: #1A5276; }
+  .step-dot.done { background: #27AE60; }
+
+  .screen {
+    display: none;
+    padding: 20px;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .screen.active { display: block; }
+
+  .screen-title {
+    font-size: 24px;
+    font-weight: bold;
+    color: #1A5276;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+
+  .screen-sub {
+    font-size: 16px;
+    color: #666;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  /* 名前ボタン */
+  .name-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .name-btn {
+    background: white;
+    border: 3px solid #D6E4F0;
+    border-radius: 16px;
+    padding: 22px 10px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #1A2B3C;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+
+  .name-btn:active, .name-btn.selected {
+    background: #1A5276;
+    color: white;
+    border-color: #1A5276;
+  }
+
+  /* 在宅バッジ */
+  .badge {
+    display: inline-block;
+    background: #E8F8F5;
+    color: #1E8449;
+    border: 2px solid #1E8449;
+    border-radius: 20px;
+    padding: 8px 20px;
+    font-size: 18px;
+    font-weight: bold;
+    margin: 0 auto 24px;
+    display: block;
+    text-align: center;
+    max-width: 220px;
+  }
+
+  /* 入力フィールド群 */
+  .field-group {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+
+  .field-label {
+    font-size: 18px;
+    font-weight: bold;
+    color: #1A5276;
+    margin-bottom: 12px;
+  }
+
+  .field-value {
+    font-size: 22px;
+    font-weight: bold;
+    color: #1A2B3C;
+    background: #F0F4F8;
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: center;
+  }
+
+  /* 時刻入力 */
+  .time-inputs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .time-box {
+    flex: 1;
+  }
+
+  .time-box-label {
+    font-size: 14px;
+    color: #888;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+
+  .time-display {
+    font-size: 32px;
+    font-weight: bold;
+    text-align: center;
+    background: #F0F4F8;
+    border-radius: 10px;
+    padding: 10px;
+    color: #1A2B3C;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: border 0.2s;
+  }
+
+  .time-display.active-input {
+    border-color: #1A5276;
+    background: #EBF5FB;
+  }
+
+  .time-sep {
+    font-size: 32px;
+    font-weight: bold;
+    color: #1A5276;
+    padding-top: 20px;
+  }
+
+  /* 休憩ボタン */
+  .break-btns {
+    display: flex;
+    gap: 12px;
+  }
+
+  .break-btn {
+    flex: 1;
+    padding: 18px 6px;
+    font-size: 20px;
+    font-weight: bold;
+    border: 3px solid #D6E4F0;
+    border-radius: 12px;
+    background: white;
+    cursor: pointer;
+    color: #1A2B3C;
+    transition: all 0.2s;
+  }
+
+  .break-btn.selected {
+    background: #1A5276;
+    color: white;
+    border-color: #1A5276;
+  }
+
+  /* 電卓 */
+  .calc-overlay {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: white;
+    border-top: 4px solid #1A5276;
+    border-radius: 24px 24px 0 0;
+    padding: 20px;
+    z-index: 100;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .calc-overlay.show { display: block; }
+
+  .calc-target-label {
+    font-size: 16px;
+    color: #888;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+
+  .calc-display {
+    font-size: 40px;
+    font-weight: bold;
+    text-align: right;
+    background: #F0F4F8;
+    border-radius: 10px;
+    padding: 12px 20px;
+    margin-bottom: 16px;
+    color: #1A2B3C;
+    min-height: 70px;
+    letter-spacing: 2px;
+  }
+
+  .calc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .calc-btn {
+    padding: 20px;
+    font-size: 26px;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    background: #F0F4F8;
+    color: #1A2B3C;
+    transition: background 0.15s;
+  }
+
+  .calc-btn:active { background: #D6E4F0; }
+
+  .calc-btn.zero { grid-column: span 2; }
+
+  .calc-btn.del {
+    background: #FADBD8;
+    color: #C0392B;
+  }
+
+  .calc-btn.ok {
+    background: #1A5276;
+    color: white;
+    grid-column: span 3;
+    font-size: 22px;
+    padding: 18px;
+  }
+
+  .calc-btn.cancel-btn {
+    background: #F0F4F8;
+    color: #888;
+    grid-column: span 3;
+    font-size: 18px;
+    padding: 14px;
+  }
+
+  /* 確認画面 */
+  .confirm-table {
+    background: white;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    margin-bottom: 24px;
+  }
+
+  .confirm-row {
+    display: flex;
+    border-bottom: 1px solid #F0F4F8;
+    padding: 16px 20px;
+  }
+
+  .confirm-row:last-child { border-bottom: none; }
+
+  .confirm-key {
+    font-size: 16px;
+    color: #888;
+    width: 130px;
+    flex-shrink: 0;
+  }
+
+  .confirm-val {
+    font-size: 18px;
+    font-weight: bold;
+    color: #1A2B3C;
+  }
+
+  /* ボタン */
+  .btn-primary {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    font-size: 22px;
+    font-weight: bold;
+    background: #1A5276;
+    color: white;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: background 0.2s;
+  }
+
+  .btn-primary:active { background: #154360; }
+
+  .btn-secondary {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    font-size: 20px;
+    font-weight: bold;
+    background: white;
+    color: #1A5276;
+    border: 3px solid #1A5276;
+    border-radius: 16px;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: all 0.2s;
+  }
+
+  /* 完了 */
+  .complete-icon {
+    font-size: 80px;
+    text-align: center;
+    margin: 30px 0 16px;
+  }
+
+  .complete-msg {
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    color: #1A5276;
+    margin-bottom: 10px;
+  }
+
+  .complete-sub {
+    font-size: 16px;
+    color: #666;
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .overlay-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 99;
+  }
+
+  .overlay-bg.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="header">📋 勤務入力システム</div>
+
+<div class="step-bar">
+  <div class="step-dot active" id="dot1"></div>
+  <div class="step-dot" id="dot2"></div>
+  <div class="step-dot" id="dot3"></div>
+  <div class="step-dot" id="dot4"></div>
+</div>
+
+<!-- 第一画面：名前選択 -->
+<div class="screen active" id="screen1">
+  <div style="height:20px"></div>
+  <div class="screen-title">お名前を選んでください</div>
+  <div class="screen-sub">自分の名前をタップしてください</div>
+
+  <div class="name-grid" id="nameGrid"></div>
+
+  <div id="zaitakuBadge" style="display:none">
+    <div class="badge">🏠 在宅勤務あり</div>
+  </div>
+
+  <button class="btn-primary" id="toScreen2" onclick="goToScreen2()" style="display:none">次へ →</button>
+</div>
+
+<!-- 名前記入画面（未記名用）-->
+<div class="screen" id="screen1b">
+  <div style="height:20px"></div>
+  <div class="screen-title">お名前を入力してください</div>
+  <div class="screen-sub">フルネームで入力してください</div>
+  <div class="field-group">
+    <div class="field-label">👤 お名前</div>
+    <input type="text" id="customName" placeholder="例：山田 太郎"
+      style="width:100%;font-size:24px;padding:16px;border:2px solid #D6E4F0;border-radius:10px;font-family:inherit;color:#1A2B3C;">
+  </div>
+  <div style="height:20px"></div>
+  <button class="btn-primary" onclick="goToScreen2FromCustom()">次へ →</button>
+  <button class="btn-secondary" onclick="goToScreen(1)">← 戻る</button>
+</div>
+
+<!-- 第二画面：勤務データ入力 -->
+<div class="screen" id="screen2">
+  <div style="height:20px"></div>
+  <div class="screen-title">勤務データを入力</div>
+  <div class="screen-sub" id="screen2Name"></div>
+
+  <div class="field-group">
+    <div class="field-label">📅 勤務日</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button onclick="changeDate(-1)" style="font-size:28px;background:#F0F4F8;border:none;border-radius:10px;padding:8px 14px;cursor:pointer;">◀</button>
+      <div class="field-value" id="todayDate" style="flex:1;"></div>
+      <button onclick="changeDate(1)" style="font-size:28px;background:#F0F4F8;border:none;border-radius:10px;padding:8px 14px;cursor:pointer;">▶</button>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label">🕗 出勤時刻</div>
+    <div class="time-inputs">
+      <div class="time-box">
+        <div class="time-box-label">時</div>
+        <div class="time-display" id="inHour" onclick="openCalc('inHour','出勤（時）',0,23)">--</div>
+      </div>
+      <div class="time-sep">:</div>
+      <div class="time-box">
+        <div class="time-box-label">分</div>
+        <div class="time-display" id="inMin" onclick="openCalc('inMin','出勤（分）',0,59)">00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label">🕔 退勤時刻</div>
+    <div class="time-inputs">
+      <div class="time-box">
+        <div class="time-box-label">時</div>
+        <div class="time-display" id="outHour" onclick="openCalc('outHour','退勤（時）',0,23)">--</div>
+      </div>
+      <div class="time-sep">:</div>
+      <div class="time-box">
+        <div class="time-box-label">分</div>
+        <div class="time-display" id="outMin" onclick="openCalc('outMin','退勤（分）',0,59)">00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label">☕ 休憩時間</div>
+    <div class="time-inputs">
+      <div class="time-box">
+        <div class="time-box-label">時間</div>
+        <div class="time-display" id="breakH" onclick="openCalc('breakH','休憩（時間）',0,8)">0</div>
+      </div>
+      <div class="time-sep">:</div>
+      <div class="time-box">
+        <div class="time-box-label">分</div>
+        <div class="time-display" id="breakM" onclick="openCalc('breakM','休憩（分）',0,59)">00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="field-group">
+    <div class="field-label">⏱ 時間外勤務</div>
+    <div class="time-inputs">
+      <div class="time-box">
+        <div class="time-box-label">時間</div>
+        <div class="time-display" id="overH" onclick="openCalc('overH','時間外（時間）',0,24)">0</div>
+      </div>
+      <div class="time-sep">:</div>
+      <div class="time-box">
+        <div class="time-box-label">分</div>
+        <div class="time-display" id="overM" onclick="openCalc('overM','時間外（分）',0,59)">00</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-primary" onclick="goToScreen3()">次へ →</button>
+  <button class="btn-secondary" onclick="goToScreen(1)">← 戻る</button>
+</div>
+
+<!-- 第三画面：交通費 -->
+<div class="screen" id="screen3">
+  <div style="height:20px"></div>
+  <div class="screen-title">交通費を入力</div>
+  <div class="screen-sub" id="screen3Name"></div>
+
+  <div class="field-group">
+    <div class="field-label">🚃 交通費（円）</div>
+    <div class="time-display" id="fare" onclick="openCalc('fare','交通費（円）',0,99999)" style="font-size:32px;padding:16px;">0</div>
+  </div>
+
+  <div class="field-group" style="margin-top:16px;">
+    <div class="field-label">📝 備考</div>
+    <textarea id="bikou" rows="4" placeholder="特記事項があれば入力してください"
+      style="width:100%;font-size:18px;border:2px solid #D6E4F0;border-radius:10px;padding:12px;font-family:inherit;resize:none;color:#1A2B3C;"></textarea>
+  </div>
+
+  <div style="height:20px"></div>
+  <button class="btn-primary" onclick="goToScreen4()">確認へ →</button>
+  <button class="btn-secondary" onclick="goToScreen(2)">← 戻る</button>
+</div>
+
+<!-- 第四画面：確認 -->
+<div class="screen" id="screen4">
+  <div style="height:20px"></div>
+  <div class="screen-title">内容を確認してください</div>
+  <div class="screen-sub">送信前に確認してください</div>
+
+  <div class="confirm-table" id="confirmTable"></div>
+
+  <button class="btn-primary" onclick="submit()">✅ 送信する</button>
+  <button class="btn-secondary" onclick="goToScreen(3)">← 修正する</button>
+</div>
+
+<!-- 完了画面 -->
+<div class="screen" id="screen5">
+  <div class="complete-icon">✅</div>
+  <div class="complete-msg">送信が完了しました</div>
+  <div class="complete-sub">お疲れさまでした</div>
+
+  <div class="confirm-table" id="confirmTable5" style="margin-bottom:24px;"></div>
+
+  <button class="btn-primary" onclick="restart()">最初に戻る</button>
+</div>
+
+<!-- 電卓オーバーレイ -->
+<div class="overlay-bg" id="overlayBg" onclick="closeCalc()"></div>
+<div class="calc-overlay" id="calcOverlay">
+  <div class="calc-target-label" id="calcLabel"></div>
+  <div class="calc-display" id="calcDisplay">0</div>
+  <div class="calc-grid">
+    <button class="calc-btn" onclick="calcInput('7')">7</button>
+    <button class="calc-btn" onclick="calcInput('8')">8</button>
+    <button class="calc-btn" onclick="calcInput('9')">9</button>
+    <button class="calc-btn" onclick="calcInput('4')">4</button>
+    <button class="calc-btn" onclick="calcInput('5')">5</button>
+    <button class="calc-btn" onclick="calcInput('6')">6</button>
+    <button class="calc-btn" onclick="calcInput('1')">1</button>
+    <button class="calc-btn" onclick="calcInput('2')">2</button>
+    <button class="calc-btn" onclick="calcInput('3')">3</button>
+    <button class="calc-btn zero" onclick="calcInput('0')">0</button>
+    <button class="calc-btn del" onclick="calcDel()">⌫</button>
+    <button class="calc-btn ok" onclick="calcOK()">決定</button>
+    <button class="calc-btn cancel-btn" onclick="closeCalc()">キャンセル</button>
+  </div>
+</div>
+
+<script>
+const employees = [
+  { name: '中尾 裕治', zaitaku: false },
+  { name: '中尾 裕美', zaitaku: false },
+  { name: '薬師寺 章子', zaitaku: true },
+  { name: '横山 大樹', zaitaku: false },
+  { name: '奥野 史織', zaitaku: false },
+  { name: '緒方 孝昭', zaitaku: false },
+  { name: '藤波 淑子', zaitaku: false },
+  { name: '牧野 嵩', zaitaku: false },
+  { name: '畑 千恵', zaitaku: false },
+  { name: '日野 理枝子', zaitaku: false },
+  { name: '久野 奈々恵', zaitaku: false },
+  { name: '五ノ井 りさ', zaitaku: false },
+  { name: '山本 アキミ', zaitaku: false },
+  { name: '萩峯 美香', zaitaku: false },
+  { name: '淵脇 明美', zaitaku: false },
+  { name: '執行 美由紀', zaitaku: false },
+];
+
+const data = {
+  name: '', zaitaku: false,
+  inHour: null, inMin: 0,
+  outHour: null, outMin: 0,
+  breakH: 0, breakM: 0,
+  overH: 0, overM: 0,
+  fare: 0,
+  bikou: '',
+};
+
+let calcTarget = null;
+let calcMin = 0, calcMax = 99999;
+let calcVal = '';
+
+// 日付管理
+let selectedDate = new Date();
+
+function formatDate(d) {
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+}
+
+function updateDateDisplay() {
+  document.getElementById('todayDate').textContent = formatDate(selectedDate);
+}
+
+function changeDate(delta) {
+  selectedDate.setDate(selectedDate.getDate() + delta);
+  updateDateDisplay();
+}
+
+updateDateDisplay();
+
+// 名前ボタン生成
+const grid = document.getElementById('nameGrid');
+employees.forEach(emp => {
+  const btn = document.createElement('button');
+  btn.className = 'name-btn';
+  btn.textContent = emp.name;
+  btn.onclick = () => selectName(emp, btn);
+  grid.appendChild(btn);
+});
+// 未記名ボタン
+const unknownBtn = document.createElement('button');
+unknownBtn.className = 'name-btn';
+unknownBtn.textContent = '未記名';
+unknownBtn.style.gridColumn = 'span 2';
+unknownBtn.style.background = '#F9EBEA';
+unknownBtn.style.borderColor = '#E74C3C';
+unknownBtn.style.color = '#E74C3C';
+unknownBtn.onclick = () => selectUnknown(unknownBtn);
+grid.appendChild(unknownBtn);
+
+function selectName(emp, btn) {
+  document.querySelectorAll('.name-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  data.name = emp.name;
+  data.zaitaku = emp.zaitaku;
+
+  const badge = document.getElementById('zaitakuBadge');
+  badge.style.display = emp.zaitaku ? 'block' : 'none';
+  document.getElementById('toScreen2').style.display = 'block';
+}
+
+function selectUnknown(btn) {
+  document.querySelectorAll('.name-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  data.name = '';
+  data.zaitaku = false;
+  document.getElementById('zaitakuBadge').style.display = 'none';
+  document.getElementById('toScreen2').style.display = 'block';
+  document.getElementById('toScreen2').onclick = () => {
+    document.getElementById('customName').value = '';
+    goToScreen('1b');
+  };
+}
+
+function goToScreen2FromCustom() {
+  const name = document.getElementById('customName').value.trim();
+  if (!name) { alert('お名前を入力してください'); return; }
+  data.name = name;
+  document.getElementById('screen2Name').textContent = name + ' さん';
+  document.getElementById('screen3Name').textContent = name + ' さん';
+  goToScreen(2);
+}
+
+function goToScreen2() {
+  if (!data.name) return;
+  document.getElementById('screen2Name').textContent = data.name + ' さん';
+  document.getElementById('screen3Name').textContent = data.name + ' さん';
+  goToScreen(2);
+}
+
+function goToScreen3() {
+  if (data.inHour === null || data.inMin === null) { alert('出勤時刻を入力してください'); return; }
+  if (data.outHour === null || data.outMin === null) { alert('退勤時刻を入力してください'); return; }
+
+  goToScreen(3);
+}
+
+function goToScreen4() {
+  data.bikou = document.getElementById('bikou').value;
+  buildConfirm();
+  goToScreen(4);
+}
+
+function goToScreen(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen' + n).classList.add('active');
+  if (n !== '1b') updateDots(typeof n === 'number' ? n : 1);
+  window.scrollTo(0,0);
+}
+
+function updateDots(n) {
+  for (let i = 1; i <= 4; i++) {
+    const dot = document.getElementById('dot' + i);
+    if (!dot) continue;
+    dot.className = 'step-dot';
+    if (i < n) dot.classList.add('done');
+    else if (i === n) dot.classList.add('active');
+  }
+}
+
+function selectBreak(min, btn) {
+
+  btn.classList.add('selected');
+  data.breakMin = min;
+}
+
+// 電卓
+function openCalc(target, label, min, max) {
+  calcTarget = target;
+  calcMin = min;
+  calcMax = max;
+  const current = document.getElementById(target).textContent;
+  calcVal = (current === '--' || current === '0') ? '' : current.replace(/[^\d]/g, '');
+  document.getElementById('calcLabel').textContent = label + ' を入力';
+  document.getElementById('calcDisplay').textContent = calcVal || '0';
+  document.getElementById('calcOverlay').classList.add('show');
+  document.getElementById('overlayBg').classList.add('show');
+  document.querySelectorAll('.time-display').forEach(el => el.classList.remove('active-input'));
+  document.getElementById(target).classList.add('active-input');
+}
+
+function closeCalc() {
+  document.getElementById('calcOverlay').classList.remove('show');
+  document.getElementById('overlayBg').classList.remove('show');
+  document.querySelectorAll('.time-display').forEach(el => el.classList.remove('active-input'));
+  calcTarget = null;
+}
+
+function calcInput(digit) {
+  if (calcVal.length >= 5) return;
+  calcVal += digit;
+  document.getElementById('calcDisplay').textContent = calcVal || '0';
+}
+
+function calcDel() {
+  calcVal = calcVal.slice(0, -1);
+  document.getElementById('calcDisplay').textContent = calcVal || '0';
+}
+
+function calcOK() {
+  let val = parseInt(calcVal || '0', 10);
+  if (val < calcMin) val = calcMin;
+  if (val > calcMax) val = calcMax;
+
+  const display = document.getElementById(calcTarget);
+  if (calcTarget === 'inHour') { data.inHour = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'inMin') { data.inMin = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'outHour') { data.outHour = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'outMin') { data.outMin = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'breakH') { data.breakH = val; display.textContent = val; }
+  else if (calcTarget === 'breakM') { data.breakM = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'overH') { data.overH = val; display.textContent = val; }
+  else if (calcTarget === 'overM') { data.overM = val; display.textContent = String(val).padStart(2,'0'); }
+  else if (calcTarget === 'fare') { data.fare = val; display.textContent = val.toLocaleString(); }
+
+  closeCalc();
+}
+
+function buildConfirm() {
+  const rows = [
+    ['お名前', data.name],
+    ['勤務日', formatDate(selectedDate)],
+    ['在宅勤務', data.zaitaku ? 'あり' : 'なし'],
+    ['出勤時刻', `${String(data.inHour).padStart(2,'0')}:${String(data.inMin).padStart(2,'0')}`],
+    ['退勤時刻', `${String(data.outHour).padStart(2,'0')}:${String(data.outMin).padStart(2,'0')}`],
+    ['休憩時間', `${data.breakH}時間${String(data.breakM).padStart(2,'0')}分`],
+    ['時間外勤務', `${data.overH}時間${String(data.overM).padStart(2,'0')}分`],
+    ['交通費', `${data.fare.toLocaleString()}円`],
+    ['備考', data.bikou || 'なし'],
+  ];
+  const table = document.getElementById('confirmTable');
+  table.innerHTML = rows.map(([k, v]) =>
+    `<div class="confirm-row"><div class="confirm-key">${k}</div><div class="confirm-val">${v}</div></div>`
+  ).join('');
+}
+
+async function submit() {
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbxRLHR9pETJmQfIHClp3SZN7Bo53dxZ183DD5BCvWaQFlutsM3xeYLl7FW7VbqnG9dp/exec';
+
+  const btn = document.querySelector('#screen4 .btn-primary');
+  btn.textContent = '送信中...';
+  btn.disabled = true;
+
+  const params = new URLSearchParams({
+    name: data.name,
+    date: formatDate(selectedDate),
+    inTime: String(data.inHour).padStart(2,'0') + ':' + String(data.inMin).padStart(2,'0'),
+    outTime: String(data.outHour).padStart(2,'0') + ':' + String(data.outMin).padStart(2,'0'),
+    breakMin: data.breakH * 60 + data.breakM,
+    overtime: data.overH + '時間' + String(data.overM).padStart(2,'0') + '分',
+    zaitaku: data.zaitaku,
+    fare: data.fare,
+    bikou: data.bikou || '',
+  });
+
+  try {
+    const res = await fetch(GAS_URL + '?' + params.toString(), {
+      method: 'GET',
+    });
+    const json = await res.json();
+    if (json.status === 'ok') {
+      document.getElementById('confirmTable5').innerHTML = document.getElementById('confirmTable').innerHTML;
+      goToScreen(5);
+      document.querySelectorAll('.step-dot').forEach(d => { d.className = 'step-dot done'; });
+    } else {
+      alert('エラーが発生しました：' + json.message);
+      btn.textContent = '✅ 送信する';
+      btn.disabled = false;
+    }
+  } catch(err) {
+    alert('送信に失敗しました。通信状況を確認してください。');
+    btn.textContent = '✅ 送信する';
+    btn.disabled = false;
+  }
+}
+
+function restart() {
+  // リセット
+  Object.assign(data, { name:'', zaitaku:false, inHour:null, inMin:null, outHour:null, outMin:null, breakH:0, breakM:0, overH:0, overM:0, fare:0, bikou:'' });
+  document.getElementById('bikou').value = '';
+  selectedDate = new Date();
+  updateDateDisplay();
+  document.querySelectorAll('.name-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('zaitakuBadge').style.display = 'none';
+  document.getElementById('toScreen2').style.display = 'none';
+  ['inHour','outHour'].forEach(id => document.getElementById(id).textContent = '--');
+  ['inMin','outMin'].forEach(id => document.getElementById(id).textContent = '00');
+  document.getElementById('breakH').textContent = '0';
+  document.getElementById('breakM').textContent = '00';
+  document.getElementById('overH').textContent = '0';
+  document.getElementById('overM').textContent = '00';
+  document.getElementById('fare').textContent = '0';
+
+  goToScreen(1);
+}
+</script>
+</body>
+</html>
